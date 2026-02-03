@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ghost Ink</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --text: #e0e0e0;
+            --accent: #00d2ff;     /* Blue */
+            --red: #ff4757;        /* Red */
+            --green: #2ed573;      /* Green */
+            --white: #ffffff;      /* White */
+            --panel: #1e1e1e;
+            --gold: #ffd700;
+            --silver: #bdc3c7;
+            --bronze: #cd7f32;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0; padding: 0;
+            overflow: hidden; touch-action: none; text-align: center;
+        }
+
+        /* --- Screens --- */
+        .screen {
+            display: none; height: 100vh;
+            flex-direction: column; justify-content: center; align-items: center;
+            padding: 10px; box-sizing: border-box;
+            overflow-y: auto;
+        }
+        .active { display: flex; }
+
+        /* --- UI Components --- */
+        h1 { margin: 5px 0; color: var(--accent); letter-spacing: 1px; font-size: 1.8rem; }
+        h2 { font-weight: 300; margin: 5px 0; font-size: 1.2rem; }
+        h3 { color: var(--green); margin: 10px 0 5px 0; font-size: 1rem; }
+        p { color: #aaa; margin: 5px 0 15px 0; font-size: 0.9rem; }
+        
+        button {
+            background: var(--accent); color: #000; border: none;
+            padding: 12px 20px; font-size: 1rem; font-weight: bold;
+            border-radius: 8px; cursor: pointer; margin: 5px;
+            min-width: 120px; transition: transform 0.1s;
+        }
+        button:active { transform: scale(0.95); }
+        button.secondary { background: #444; color: white; }
+        button.danger { background: var(--red); color: white; }
+        button.small { padding: 8px 12px; min-width: auto; font-size: 0.9rem; }
+        button.save-btn { background: var(--green); color: #000; }
+
+        input, select {
+            padding: 12px; font-size: 1rem; border-radius: 8px;
+            border: 1px solid #444; background: #2a2a2a; color: white;
+            margin: 5px 0; width: 80%; text-align: center;
+        }
+
+        .card {
+            background: var(--panel); padding: 20px;
+            border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            width: 95%; max-width: 450px;
+            max-height: 90vh; overflow-y: auto;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        /* --- Rule Book Specifics --- */
+        .rule-section { text-align: left; width: 100%; margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .rule-section ul { padding-left: 20px; margin: 5px 0; color: #ccc; font-size: 0.85rem; }
+        .rule-section li { margin-bottom: 4px; }
+
+        /* --- Color Palette --- */
+        .palette { display: flex; gap: 15px; margin: 10px 0; justify-content: center; }
+        .color-btn {
+            width: 35px; height: 35px; border-radius: 50%;
+            border: 2px solid transparent; cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .color-btn.selected { border: 2px solid #fff; transform: scale(1.2); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+        .c-white { background: var(--white); }
+        .c-red { background: var(--red); }
+        .c-blue { background: var(--accent); }
+        .c-green { background: var(--green); }
+
+        /* --- Canvas --- */
+        #canvas-wrapper {
+            position: relative; margin: 10px auto;
+            border: 2px solid #333; background: #000;
+            touch-action: none; overflow: hidden;
+        }
+        canvas { display: block; }
+        
+        #cursor-dot {
+            position: absolute; width: 12px; height: 12px;
+            background-color: var(--white); border-radius: 50%;
+            pointer-events: none; transform: translate(-50%, -50%);
+            display: none; box-shadow: 0 0 8px currentColor; z-index: 10;
+        }
+
+        /* --- Avatars --- */
+        .pfp-small {
+            width: 30px; height: 30px; border-radius: 50%;
+            border: 2px solid #555; vertical-align: middle;
+            margin-right: 8px; background: #000; object-fit: contain;
+        }
+        .pfp-large {
+            width: 60px; height: 60px; border-radius: 50%;
+            border: 3px solid var(--accent); margin-bottom: 5px;
+            background: #000; object-fit: contain;
+        }
+
+        /* --- Podium Styles --- */
+        .podium-container {
+            display: flex; justify-content: center; align-items: flex-end;
+            gap: 10px; margin-bottom: 20px; width: 100%; height: 180px;
+        }
+        .podium-step {
+            display: flex; flex-direction: column; align-items: center;
+            background: #2a2a2a; border-radius: 8px 8px 0 0;
+            padding-top: 10px; position: relative;
+        }
+        .rank-1 { width: 35%; height: 100%; border-top: 4px solid var(--gold); order: 2; }
+        .rank-2 { width: 30%; height: 75%; border-top: 4px solid var(--silver); order: 1; }
+        .rank-3 { width: 30%; height: 50%; border-top: 4px solid var(--bronze); order: 3; }
+        
+        .podium-img { background: #000; border-radius: 50%; object-fit: contain; margin-bottom: 5px; }
+        .rank-1 .podium-img { width: 70px; height: 70px; border: 3px solid var(--gold); }
+        .rank-2 .podium-img { width: 50px; height: 50px; border: 3px solid var(--silver); }
+        .rank-3 .podium-img { width: 50px; height: 50px; border: 3px solid var(--bronze); }
+        
+        .crown { position: absolute; top: -25px; font-size: 1.5rem; }
+        .list-rank {
+            width: 100%; display: flex; justify-content: space-between;
+            padding: 8px; background: #252525; margin-bottom: 4px;
+            border-radius: 5px; font-size: 0.85rem;
+        }
+
+        /* --- Gallery --- */
+        .gallery-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 8px; width: 100%; margin-bottom: 10px;
+        }
+        .gallery-item {
+            background: #2a2a2a; border-radius: 4px; padding: 5px;
+            cursor: pointer; display: flex; flex-direction: column; align-items: center;
+        }
+        .gallery-img { background: #000; width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: 2px;}
+        .gallery-date { font-size: 0.7rem; color: #777; }
+
+        /* --- Modal --- */
+        #modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 2000;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        #modal-overlay.open { display: flex; }
+        #modal-img { max-width: 90%; max-height: 60vh; border: 2px solid var(--accent); background: #000; }
+        #modal-close-btn {
+            position: absolute; top: 20px; right: 20px;
+            background: var(--red); color: white; width: 50px; height: 50px;
+            border-radius: 50%; font-size: 1.5rem; display: flex;
+            justify-content: center; align-items: center; cursor: pointer;
+        }
+        .score-row { display: flex; justify-content: space-between; width: 100%; padding: 5px 0; border-bottom: 1px solid #333;}
+    </style>
+</head>
+<body>
+
+    <div id="modal-overlay">
+        <div id="modal-close-btn" onclick="closeModal()">✕</div>
+        <img id="modal-img" src="" alt="Drawing">
+        <div id="modal-details" style="text-align: center; margin-top: 10px;">
+            <h2 id="modal-word" style="color:var(--green)"></h2>
+            <p style="color:white; margin:0;">Artist: <span id="modal-artist"></span></p>
+            <p style="color:#777; font-size:0.8rem; margin:5px;">Date: <span id="modal-date"></span></p>
+            <button class="danger small" onclick="deleteCurrentModalItem()">Delete</button>
+        </div>
+    </div>
+
+    <div id="screen-menu" class="screen active">
+        <h1>GHOST INK</h1>
+        <p>Blind Drawing Party Game</p>
+        <div class="card">
+            <button onclick="startGameSetup()">New Game</button>
+            <button class="secondary" onclick="startFreeDraw()">Free Draw Mode</button>
+            <button class="secondary" onclick="openGallery()">🏆 Gallery</button>
+            <button class="secondary" onclick="showRules()">Rule Book</button>
+        </div>
+    </div>
+
+    <div id="screen-rules" class="screen">
+        <h2>Official Rule Book</h2>
+        <div class="card">
+            <div class="rule-section">
+                <h3>1. The Concept</h3>
+                <p><strong>The Artist</strong> draws the secret word. The catch? The Artist <strong>cannot see their own lines</strong> (invisible ink). They only see a cursor dot.</p>
+            </div>
+            <div class="rule-section">
+                <h3>2. Scoring</h3>
+                <ul>
+                    <li><strong>Guesser (Exact):</strong> +10 Points</li>
+                    <li><strong>Guesser (Close):</strong> +5 Points (1 letter off)</li>
+                    <li><strong>Artist (Majority Guess):</strong> 0 Points (Too easy!)</li>
+                    <li><strong>Artist (No one Guesses):</strong> 0 Points (Too hard!)</li>
+                    <li><strong>Artist (Minority Guesses):</strong> +10 Points (Perfect!)</li>
+                </ul>
+            </div>
+            <div class="rule-section">
+                <h3>3. Colors</h3>
+                <p>You can change ink colors (White, Red, Blue, Green). Even though the ink is invisible, it reveals in color at the end!</p>
+            </div>
+            <button onclick="showMenu()">Back to Menu</button>
+        </div>
+    </div>
+
+    <div id="screen-setup" class="screen">
+        <h2>Game Setup</h2>
+        <div class="card">
+            <select id="round-select">
+                <option value="1">1 Round</option>
+                <option value="2" selected>2 Rounds</option>
+                <option value="3">3 Rounds</option>
+            </select>
+            <div id="setup-inputs" style="width: 100%; display: flex; flex-direction: column; align-items: center; margin-top:10px;"></div>
+            <div style="margin-top: 10px;">
+                <button class="secondary small" onclick="addPlayerInput()">+ Player</button>
+                <button class="secondary small" onclick="removePlayerInput()">- Remove</button>
+            </div>
+            <button onclick="startAvatarCreation()" style="margin-top:15px;">Next: Create Avatars</button>
+            <button class="secondary" onclick="showMenu()">Main Menu</button>
+        </div>
+    </div>
+
+    <div id="screen-avatar" class="screen">
+        <h2 id="avatar-player-name" style="color:var(--accent)">Player Name</h2>
+        <div class="card">
+            <p>Draw your Profile Picture!</p>
+            
+            <div style="border: 2px solid #555; display: inline-block;">
+                <canvas id="avatarCanvas" width="150" height="150" style="background:#000; touch-action:none;"></canvas>
+            </div>
+
+            <div class="palette">
+                <div class="color-btn c-white selected" onclick="setAvatarColor('#ffffff', this)"></div>
+                <div class="color-btn c-red" onclick="setAvatarColor('#ff4757', this)"></div>
+                <div class="color-btn c-blue" onclick="setAvatarColor('#00d2ff', this)"></div>
+                <div class="color-btn c-green" onclick="setAvatarColor('#2ed573', this)"></div>
+            </div>
+
+            <div style="margin-top:5px;">
+                <button class="small secondary" onclick="clearAvatarCanvas()">Clear</button>
+                <button class="small" onclick="saveAvatarAndNext()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-draw" class="screen">
+        <div style="width: 95%; max-width: 450px; display: flex; justify-content: space-between; align-items: center;">
+            <div id="draw-artist-info" style="display: flex; align-items: center;"></div>
+            <span id="timer-text" style="font-weight: bold; color: var(--green);">30s</span>
+        </div>
+        
+        <div id="canvas-wrapper">
+            <canvas id="gameCanvas"></canvas>
+            <div id="cursor-dot"></div>
+        </div>
+
+        <div class="palette">
+            <div class="color-btn c-white selected" onclick="setGameColor('#ffffff', this)"></div>
+            <div class="color-btn c-red" onclick="setGameColor('#ff4757', this)"></div>
+            <div class="color-btn c-blue" onclick="setGameColor('#00d2ff', this)"></div>
+            <div class="color-btn c-green" onclick="setGameColor('#2ed573', this)"></div>
+        </div>
+
+        <div class="tools-bar" style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button id="btn-mode" class="small" onclick="toggleEraser()">🖊️ Draw</button>
+            <button id="btn-force-end" class="small secondary" onclick="finishDrawing()">✅ Done</button>
+            
+            <button id="btn-fd-reveal" class="small secondary" style="display:none;" onclick="toggleFreeDrawReveal()">👁️ Peek</button>
+            <button id="btn-fd-clear" class="small danger" style="display:none;" onclick="clearFreeDraw()">🗑️ Clear</button>
+            <button id="btn-fd-exit" class="small danger" style="display:none;" onclick="showMenu()">Exit</button>
+        </div>
+    </div>
+
+    <div id="screen-role" class="screen">
+        <h2 id="role-name"></h2>
+        <div class="card">
+            <p>Pass to Artist</p>
+            <div style="background:#333; padding:10px; border-radius:5px; margin:10px 0;">
+                <h1><span id="secret-word" style="color:white">WORD</span></h1>
+            </div>
+            <button onclick="startDrawingPhase()">Start Drawing</button>
+        </div>
+    </div>
+
+    <div id="screen-input-guess" class="screen">
+        <h2 id="guesser-name"></h2>
+        <div class="card">
+            <p>Make your guess:</p>
+            <div style="background:#000; border:1px solid #444; margin-bottom:10px;">
+                <canvas id="guessRefCanvas" width="150" height="150"></canvas>
+            </div>
+            <input type="text" id="guess-input" autocomplete="off">
+            <button onclick="submitGuess()">Submit</button>
+        </div>
+    </div>
+
+    <div id="screen-results" class="screen">
+        <h1>Results</h1>
+        <div class="card">
+            <h2 id="reveal-word" style="color:var(--green)"></h2>
+            <div style="background:#000; border:1px solid #444; margin:10px auto;">
+                <canvas id="resultCanvas" width="180" height="180"></canvas>
+            </div>
+            <button id="btn-save-gallery" class="small save-btn" onclick="saveCurrentDrawing()">💾 Save Drawing</button>
+            <div id="round-scores" style="width:100%; margin-top:10px;"></div>
+            <button onclick="nextTurn()" style="margin-top:15px;">Next Turn</button>
+        </div>
+    </div>
+
+    <div id="screen-gameover" class="screen">
+        <h1>Final Standings</h1>
+        <div class="card" style="max-width: 500px;">
+            <div id="podium-area" class="podium-container"></div>
+            <div id="loser-list" style="width:100%;"></div>
+            <button onclick="showMenu()" style="margin-top:20px;">Main Menu</button>
+        </div>
+    </div>
+
+    <div id="screen-gallery" class="screen">
+        <h2>Gallery</h2>
+        <div class="card">
+            <p style="font-size:0.8rem;">(Stores up to 4 drawings)</p>
+            <div id="gallery-container" class="gallery-grid"></div>
+            <button onclick="showMenu()">Back to Menu</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Word List ---
+        const masterWordList = ["Acorn","Airplane","Alien","Apple","Anchor","Axe","Balloon","Banana","Bat","Beach","Bear","Bed","Bee","Bell","Bike","Bird","Boat","Bone","Book","Boot","Bottle","Bow","Box","Bread","Bridge","Bug","Bus","Cake","Camera","Candle","Car","Castle","Cat","Chair","Cheese","Chicken","Clock","Cloud","Coat","Coin","Comb","Computer","Cookie","Corn","Cow","Crab","Crown","Cup","Dice","Dinosaur","Dog","Doll","Door","Dragon","Drum","Duck","Egg","Elephant","Eye","Fan","Feather","Fish","Flag","Flower","Fly","Foot","Fork","Fox","Frog","Ghost","Giraffe","Glasses","Glove","Goat","Grapes","Grass","Guitar","Gun","Hammer","Hand","Hat","Head","Heart","Helicopter","Hippo","Horse","House","Ice Cream","Igloo","Island","Key","Kite","Knife","Ladder","Lamp","Leaf","Leg","Lemon","Lion","Lips","Lock","Map","Moon","Mouse","Mouth","Mug","Mushroom","Music","Nose","Octopus","Orange","Owl","Palm","Pan","Pants","Paper","Pen","Phone","Piano","Pig","Pizza","Plane","Planet","Plant","Plate","Pumpkin","Rabbit","Rain","Rainbow","Rat","Ring","Robot","Rocket","Rose","School","Scissors","Shark","Sheep","Ship","Shirt","Shoe","Skull","Snake","Snowman","Sock","Spider","Spoon","Star","Sun","Sword","Table","Tent","Tiger","Tooth","Train","Tree","Truck","Turtle","Umbrella","Violin","Volcano","Watch","Water","Whale","Wheel","Window","Wolf","Worm","Zebra"];
+
+        // --- State ---
+        let gameWords = [];
+        let players = [];
+        let rounds = 1, currentRound = 1, pIndex = 0;
+        let currentWord = "";
+        let strokeHistory = [], currentStroke = null;
+        let isDrawing = false, isErasing = false;
+        let timeLeft = 30, timerInt;
+        let guesses = [], gIndex = 0;
+        let isFreeDraw = false, fdReveal = false;
+        let currentDrawColor = "#ffffff";
+        let currentAvatarColor = "#ffffff";
+        let hasSaved = false;
+
+        // --- DOM ---
+        const gameCanvas = document.getElementById('gameCanvas');
+        const gameCtx = gameCanvas.getContext('2d');
+        const avatarCanvas = document.getElementById('avatarCanvas');
+        const avatarCtx = avatarCanvas.getContext('2d');
+        const cursorDot = document.getElementById('cursor-dot');
+        const canvasWrap = document.getElementById('canvas-wrapper');
+
+        function init() {
+            addPlayerInput(); addPlayerInput();
+        }
+
+        // --- Navigation ---
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function showMenu() {
+            // Stop any running timers to prevent bugs
+            if(timerInt) clearInterval(timerInt);
+            showScreen('screen-menu');
+        }
+
+        function showRules() {
+            showScreen('screen-rules');
+        }
+
+        // --- Setup ---
+        function startGameSetup() { isFreeDraw = false; showScreen('screen-setup'); }
+        function addPlayerInput() {
+            const c = document.getElementById('setup-inputs');
+            if(c.children.length < 6) {
+                let i = document.createElement('input');
+                i.placeholder = "Player " + (c.children.length+1);
+                c.appendChild(i);
+            }
+        }
+        function removePlayerInput() {
+            const c = document.getElementById('setup-inputs');
+            if(c.children.length > 2) c.removeChild(c.lastChild);
+        }
+
+        function startAvatarCreation() {
+            players = [];
+            const inputs = document.getElementById('setup-inputs').querySelectorAll('input');
+            inputs.forEach(inp => {
+                if(inp.value.trim()) players.push({name:inp.value.trim(), score:0, avatar:null});
+            });
+            if(players.length < 2) return alert("Need 2+ players");
+            
+            rounds = parseInt(document.getElementById('round-select').value);
+            gameWords = [...masterWordList].sort(()=>Math.random()-0.5);
+            pIndex = 0;
+            
+            setupAvatarScreen();
+        }
+
+        // --- Avatar Logic ---
+        function setupAvatarScreen() {
+            showScreen('screen-avatar');
+            document.getElementById('avatar-player-name').innerText = players[pIndex].name;
+            clearAvatarCanvas();
+        }
+        function clearAvatarCanvas() {
+            avatarCtx.fillStyle = "#111";
+            avatarCtx.fillRect(0,0,150,150);
+            currentAvatarColor = "#ffffff";
+            updatePaletteUI('screen-avatar', "#ffffff");
+        }
+        function setAvatarColor(c, btn) {
+            currentAvatarColor = c;
+            updatePaletteUI('screen-avatar', c);
+        }
+        function updatePaletteUI(screenId, color) {
+            const screen = document.getElementById(screenId);
+            screen.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+            if(color=='#ffffff') screen.querySelector('.c-white').classList.add('selected');
+            if(color=='#ff4757') screen.querySelector('.c-red').classList.add('selected');
+            if(color=='#00d2ff') screen.querySelector('.c-blue').classList.add('selected');
+            if(color=='#2ed573') screen.querySelector('.c-green').classList.add('selected');
+        }
+
+        // Avatar Drawing Events
+        let isAvDraw = false;
+        function getAvPos(e) {
+            const r = avatarCanvas.getBoundingClientRect();
+            return {
+                x: (e.touches?e.touches[0].clientX:e.clientX) - r.left,
+                y: (e.touches?e.touches[0].clientY:e.clientY) - r.top
+            };
+        }
+        avatarCanvas.onmousedown = (e) => { isAvDraw=true; avStroke(e, true); };
+        avatarCanvas.onmousemove = (e) => { if(isAvDraw) avStroke(e, false); };
+        window.onmouseup = () => isAvDraw=false;
+        avatarCanvas.ontouchstart = (e) => { e.preventDefault(); isAvDraw=true; avStroke(e, true); };
+        avatarCanvas.ontouchmove = (e) => { e.preventDefault(); if(isAvDraw) avStroke(e, false); };
+        window.ontouchend = () => isAvDraw=false;
+
+        function avStroke(e, start) {
+            const pos = getAvPos(e);
+            avatarCtx.lineWidth = 3; avatarCtx.lineCap = "round";
+            avatarCtx.strokeStyle = currentAvatarColor;
+            if(start) { avatarCtx.beginPath(); avatarCtx.moveTo(pos.x, pos.y); }
+            else { avatarCtx.lineTo(pos.x, pos.y); avatarCtx.stroke(); }
+        }
+
+        function saveAvatarAndNext() {
+            players[pIndex].avatar = avatarCanvas.toDataURL();
+            pIndex++;
+            if(pIndex < players.length) setupAvatarScreen();
+            else {
+                currentRound = 1; pIndex = 0; startRound();
+            }
+        }
+
+        // --- Game Logic ---
+        function startRound() {
+            if(!gameWords.length) gameWords = [...masterWordList].sort(()=>Math.random()-0.5);
+            currentWord = gameWords.pop();
+            strokeHistory = [];
+            guesses = [];
+            hasSaved = false;
+            document.getElementById('btn-save-gallery').innerText = "💾 Save Drawing";
+            document.getElementById('btn-save-gallery').disabled = false;
+            
+            let p = players[pIndex];
+            document.getElementById('role-name').innerHTML = `<img src="${p.avatar}" class="pfp-large"><br>${p.name}`;
+            document.getElementById('secret-word').innerText = currentWord;
+            showScreen('screen-role');
+        }
+
+        function startDrawingPhase() {
+            setupCanvas();
+            showScreen('screen-draw');
+            let p = isFreeDraw ? {name:"Free Draw", avatar:""} : players[pIndex];
+            document.getElementById('draw-artist-info').innerHTML = isFreeDraw ? "" : `<img src="${p.avatar}" class="pfp-small"> ${p.name}`;
+            
+            // Reset tools
+            isErasing = false;
+            currentDrawColor = "#ffffff";
+            updatePaletteUI('screen-draw', "#ffffff");
+            document.getElementById('btn-mode').innerText = "🖊️ Draw";
+            document.getElementById('btn-mode').classList.remove('danger');
+            
+            // Free Draw UI
+            let fd = isFreeDraw;
+            document.getElementById('btn-force-end').style.display = fd ? 'none' : 'inline-block';
+            document.getElementById('timer-text').style.display = fd ? 'none' : 'inline-block';
+            document.getElementById('btn-fd-reveal').style.display = fd ? 'inline-block' : 'none';
+            document.getElementById('btn-fd-clear').style.display = fd ? 'inline-block' : 'none';
+            document.getElementById('btn-fd-exit').style.display = fd ? 'inline-block' : 'none';
+            fdReveal = false;
+
+            if(!fd) {
+                timeLeft = 30;
+                document.getElementById('timer-text').innerText = "30s";
+                timerInt = setInterval(()=>{
+                    timeLeft--;
+                    document.getElementById('timer-text').innerText = timeLeft+"s";
+                    if(timeLeft<=0) finishDrawing();
+                },1000);
+            }
+        }
+
+        function setGameColor(c, btn) {
+            currentDrawColor = c;
+            updatePaletteUI('screen-draw', c);
+            cursorDot.style.backgroundColor = c;
+            if(isErasing) toggleEraser();
+        }
+
+        function toggleEraser() {
+            isErasing = !isErasing;
+            let btn = document.getElementById('btn-mode');
+            if(isErasing) {
+                btn.innerText = "🧼 Erase"; btn.classList.add('danger');
+                cursorDot.style.backgroundColor = "transparent";
+                cursorDot.style.border = "1px solid white";
+            } else {
+                btn.innerText = "🖊️ Draw"; btn.classList.remove('danger');
+                cursorDot.style.backgroundColor = currentDrawColor;
+                cursorDot.style.border = "none";
+            }
+        }
+
+        function finishDrawing() {
+            clearInterval(timerInt);
+            if(isFreeDraw) return;
+            gIndex = 0; nextGuesser();
+        }
+
+        function nextGuesser() {
+            if(gIndex == pIndex) gIndex++; // Skip artist
+            if(gIndex >= players.length) { calcScores(); return; }
+            
+            showScreen('screen-input-guess');
+            let p = players[gIndex];
+            document.getElementById('guesser-name').innerHTML = `<img src="${p.avatar}" class="pfp-large"><br>${p.name}`;
+            document.getElementById('guess-input').value = "";
+            renderToCanvas(document.getElementById('guessRefCanvas'));
+        }
+
+        function submitGuess() {
+            guesses.push({idx: gIndex, val: document.getElementById('guess-input').value});
+            gIndex++; nextGuesser();
+        }
+
+        function calcScores() {
+            let target = currentWord.toLowerCase().trim();
+            let correct = 0;
+            let html = "";
+            
+            renderToCanvas(document.getElementById('resultCanvas'));
+
+            guesses.forEach(g => {
+                let txt = g.val.toLowerCase().trim();
+                let pts = 0;
+                let status = "❌";
+                if(txt === target) { pts=10; status="✅"; correct++; }
+                else if(getDist(txt, target) <= 1) { pts=5; status="⚠️"; correct++; }
+                
+                players[g.idx].score += pts;
+                let p = players[g.idx];
+                html += `<div class="score-row"><span><img src="${p.avatar}" class="pfp-small">${p.name}: ${g.val}</span><span>${status}</span></div>`;
+            });
+
+            let artistPts = 0;
+            let msg = "";
+            let guessers = players.length - 1;
+            if(correct === 0) { msg="0 (Too hard)"; }
+            else if(correct > guessers/2) { msg="0 (Too easy)"; }
+            else { artistPts = 10; msg="+10 (Perfect)"; }
+            
+            players[pIndex].score += artistPts;
+            let ap = players[pIndex];
+            html = `<div class="score-row" style="border-bottom:2px solid var(--accent)"><span>Artist (${ap.name})</span><span>${msg}</span></div>` + html;
+
+            document.getElementById('reveal-word').innerText = currentWord;
+            document.getElementById('round-scores').innerHTML = html;
+            showScreen('screen-results');
+        }
+
+        function nextTurn() {
+            pIndex++;
+            if(pIndex >= players.length) { pIndex=0; currentRound++; }
+            if(currentRound > rounds) endGame();
+            else startRound();
+        }
+
+        // --- Game Over ---
+        function endGame() {
+            showScreen('screen-gameover');
+            let sorted = [...players].sort((a,b) => b.score - a.score);
+            
+            const podiumDiv = document.getElementById('podium-area');
+            const listDiv = document.getElementById('loser-list');
+            podiumDiv.innerHTML = "";
+            listDiv.innerHTML = "";
+
+            if(sorted[1]) createPodiumStep(sorted[1], 2, podiumDiv); // 2nd
+            if(sorted[0]) createPodiumStep(sorted[0], 1, podiumDiv); // 1st
+            if(sorted[2]) createPodiumStep(sorted[2], 3, podiumDiv); // 3rd
+
+            for(let i=3; i<sorted.length; i++) {
+                let p = sorted[i];
+                listDiv.innerHTML += `<div class="list-rank"><span>#${i+1} <img src="${p.avatar}" class="pfp-small">${p.name}</span><span>${p.score}pts</span></div>`;
+            }
+        }
+
+        function createPodiumStep(player, rank, container) {
+            let crown = rank === 1 ? '<div class="crown">👑</div>' : '';
+            let html = `
+                <div class="podium-step rank-${rank}">
+                    ${crown}
+                    <img src="${player.avatar}" class="podium-img">
+                    <div style="font-weight:bold; font-size:0.9rem;">${player.name}</div>
+                    <div style="font-size:0.8rem; color:#aaa;">${player.score}pts</div>
+                </div>`;
+            container.innerHTML += html;
+        }
+
+        // --- Canvas Drawing Core ---
+        function setupCanvas() {
+            let s = Math.min(window.innerWidth-30, 400);
+            gameCanvas.width = s; gameCanvas.height = s;
+            canvasWrap.style.width = s+"px"; canvasWrap.style.height = s+"px";
+            gameCtx.clearRect(0,0,s,s);
+        }
+
+        function getPos(e) {
+            let r = gameCanvas.getBoundingClientRect();
+            return {
+                x: (e.touches?e.touches[0].clientX:e.clientX) - r.left,
+                y: (e.touches?e.touches[0].clientY:e.clientY) - r.top
+            };
+        }
+
+        canvasWrap.addEventListener('mousedown', startStroke);
+        canvasWrap.addEventListener('mousemove', moveStroke);
+        window.addEventListener('mouseup', endStroke);
+        canvasWrap.addEventListener('touchstart', startStroke, {passive:false});
+        canvasWrap.addEventListener('touchmove', moveStroke, {passive:false});
+        window.addEventListener('touchend', endStroke);
+
+        function startStroke(e) {
+            if(e.cancelable) e.preventDefault();
+            isDrawing = true;
+            let pos = getPos(e);
+            currentStroke = {mode: isErasing?'erase':'draw', color: currentDrawColor, points:[pos]};
+            strokeHistory.push(currentStroke);
+            moveCursor(pos);
+            if(isFreeDraw && fdReveal) liveDraw(pos, true);
+        }
+
+        function moveStroke(e) {
+            if(e.cancelable) e.preventDefault();
+            let pos = getPos(e); moveCursor(pos);
+            if(!isDrawing) return;
+            currentStroke.points.push(pos);
+            if(isFreeDraw && fdReveal) liveDraw(pos, false);
+        }
+
+        function endStroke() { isDrawing=false; }
+
+        function moveCursor(pos) {
+            cursorDot.style.display = 'block';
+            cursorDot.style.left=pos.x+"px"; cursorDot.style.top=pos.y+"px";
+        }
+
+        function liveDraw(pos, start) {
+            if(start) { gameCtx.beginPath(); gameCtx.moveTo(pos.x, pos.y); }
+            else { gameCtx.lineTo(pos.x, pos.y); gameCtx.stroke(); }
+            gameCtx.globalCompositeOperation = isErasing ? 'destination-out' : 'source-over';
+            gameCtx.strokeStyle = isErasing ? 'rgba(0,0,0,1)' : currentDrawColor;
+            gameCtx.lineWidth = isErasing ? 20 : 4;
+        }
+
+        function renderToCanvas(cvs) {
+            let ctx = cvs.getContext('2d');
+            let scale = cvs.width / gameCanvas.width;
+            ctx.clearRect(0,0,cvs.width,cvs.height);
+            ctx.lineCap="round"; ctx.lineJoin="round";
+            
+            strokeHistory.forEach(s => {
+                if(s.points.length<1) return;
+                ctx.beginPath();
+                ctx.moveTo(s.points[0].x*scale, s.points[0].y*scale);
+                for(let i=1; i<s.points.length; i++) ctx.lineTo(s.points[i].x*scale, s.points[i].y*scale);
+                
+                if(s.mode === 'erase') {
+                    ctx.globalCompositeOperation='destination-out'; ctx.lineWidth=20*scale;
+                } else {
+                    ctx.globalCompositeOperation='source-over';
+                    ctx.strokeStyle = s.color || "#ffffff";
+                    ctx.lineWidth = 4*scale;
+                }
+                ctx.stroke();
+            });
+            ctx.globalCompositeOperation='source-over';
+        }
+
+        // --- Gallery Fix (Date & Limit 12) ---
+        function saveCurrentDrawing() {
+            if(hasSaved) return;
+            try {
+                let resCvs = document.getElementById('resultCanvas');
+                let imgData = resCvs.toDataURL();
+                let saved = JSON.parse(localStorage.getItem('ghostInkGallery')||'[]');
+                let now = new Date();
+                
+                saved.unshift({
+                    id: Date.now(),
+                    word: currentWord || "Free Draw",
+                    artist: isFreeDraw ? "You" : players[pIndex].name,
+                    date: now.toLocaleDateString(),
+                    img: imgData
+                });
+                
+                // Limit to 12
+                if(saved.length > 12) saved = saved.slice(0,12);
+                
+                localStorage.setItem('ghostInkGallery', JSON.stringify(saved));
+                hasSaved = true;
+                let btn = document.getElementById('btn-save-gallery');
+                btn.innerText = "✅ Saved!"; btn.disabled = true;
+
+            } catch(e) {
+                alert("Storage full or error!");
+            }
+        }
+
+        function openGallery() {
+            let saved = JSON.parse(localStorage.getItem('ghostInkGallery')||'[]');
+            let con = document.getElementById('gallery-container');
+            con.innerHTML = "";
+            
+            if(saved.length === 0) con.innerHTML = "<p>No drawings yet.</p>";
+
+            saved.forEach(item => {
+                let div = document.createElement('div');
+                div.className = 'gallery-item';
+                div.onclick = () => {
+                    document.getElementById('modal-img').src = item.img;
+                    document.getElementById('modal-word').innerText = item.word;
+                    document.getElementById('modal-artist').innerText = item.artist;
+                    document.getElementById('modal-date').innerText = item.date || "";
+                    document.getElementById('modal-overlay').classList.add('open');
+                    viewingId = item.id;
+                };
+                div.innerHTML = `<img src="${item.img}" class="gallery-img"><div class="gallery-date">${item.date || ""}</div>`;
+                con.appendChild(div);
+            });
+            showScreen('screen-gallery');
+        }
+
+        let viewingId = null;
+        function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+        function deleteCurrentModalItem() {
+            if(!viewingId) return;
+            let saved = JSON.parse(localStorage.getItem('ghostInkGallery')||'[]');
+            saved = saved.filter(i => i.id !== viewingId);
+            localStorage.setItem('ghostInkGallery', JSON.stringify(saved));
+            closeModal(); openGallery();
+        }
+
+        function startFreeDraw() { isFreeDraw=true; strokeHistory=[]; startDrawingPhase(); }
+        function toggleFreeDrawReveal() { 
+            fdReveal=!fdReveal; 
+            document.getElementById('btn-fd-reveal').innerText = fdReveal ? "🙈 Hide" : "👁️ Peek";
+            if(fdReveal) renderToCanvas(gameCanvas);
+            else gameCtx.clearRect(0,0,gameCanvas.width,gameCanvas.height);
+        }
+        function clearFreeDraw() { strokeHistory=[]; gameCtx.clearRect(0,0,gameCanvas.width,gameCanvas.height); }
+
+        function getDist(a, b) {
+            if(!a.length) return b.length; if(!b.length) return a.length;
+            let m=[]; for(let i=0;i<=b.length;i++) m[i]=[i];
+            for(let j=0;j<=a.length;j++) m[0][j]=j;
+            for(let i=1;i<=b.length;i++) for(let j=1;j<=a.length;j++)
+                m[i][j] = b.charAt(i-1)==a.charAt(j-1) ? m[i-1][j-1] : Math.min(m[i-1][j-1]+1, Math.min(m[i][j-1]+1, m[i-1][j]+1));
+            return m[b.length][a.length];
+        }
+
+        init();
+    </script>
+</body>
+</html>
